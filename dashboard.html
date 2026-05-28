@@ -807,6 +807,22 @@ function render(){
   }).join("");
 }
 
+function getDynamicDates(){
+  const b=board();
+  const all=[...new Set([...(b.meta||[]).map(r=>r.date),...(b.sales||[]).map(r=>r.data)])].filter(Boolean).sort();
+  return all.length>0?all:ALL_DATES;
+}
+function renderDayButtons(){
+  const wrap=document.getElementById("day-buttons");
+  wrap.innerHTML="";
+  getDynamicDates().forEach(d=>{
+    const btn=document.createElement("button");
+    btn.className="chip"+(selDay===d?" active-blue":"");
+    btn.textContent=dd(d);
+    btn.onclick=()=>{selDay=d;renderDayButtons();render();};
+    wrap.appendChild(btn);
+  });
+}
 function setDay(d){selDay=d;filterMode="day";["all","day","range"].forEach(x=>{document.getElementById("f-"+x).className="chip"+(x==="day"?" active-blue":"");});document.getElementById("day-buttons").style.display="flex";renderDayButtons();render();}
 
 // ═══ MODAIS ═══
@@ -852,16 +868,22 @@ function handleFile(input){
   const reader=new FileReader();
   reader.onload=e=>{
     const lines=e.target.result.split("\n").map(l=>l.trim()).filter(Boolean);
-    if(lines.length<2){showToast("Arquivo inválido",false);return;}
+    if(lines.length<1){showToast("Arquivo inválido",false);return;}
     const headers=parseLine(lines[0]);
+    if(headers.length<2){showToast("Arquivo inválido",false);return;}
     const rows=lines.slice(1).map(l=>{const v=parseLine(l);const o={};headers.forEach((h,i)=>o[h]=v[i]||"");return o;});
     impFileData={headers,rows,name:file.name};
     document.getElementById("drop-icon").textContent="✅";
-    document.getElementById("drop-label").textContent=file.name+" · "+rows.length+" linhas";
+    const rowsLabel=rows.length===0?"sem registros (dia sem vendas)":rows.length+" linhas";
+    document.getElementById("drop-label").textContent=file.name+" · "+rowsLabel;
     document.getElementById("drop-label").style.color="#22c55e";
     const prev=document.getElementById("preview-box");
     prev.style.display="block";
-    prev.innerHTML=`<span style="color:#3b82f6">${headers.slice(0,5).join(" | ")}</span><br>`+rows.slice(0,3).map(r=>headers.slice(0,5).map(h=>(r[h]||"").slice(0,13)).join(" | ")).join("<br>");
+    if(rows.length===0){
+      prev.innerHTML='<span style="color:#f97316">Nenhuma linha de dados — dia sem vendas. Será registrado como dia com 0 vendas.</span>';
+    } else {
+      prev.innerHTML=`<span style="color:#3b82f6">${headers.slice(0,5).join(" | ")}</span><br>`+rows.slice(0,3).map(r=>headers.slice(0,5).map(h=>(r[h]||"").slice(0,13)).join(" | ")).join("<br>");
+    }
     document.getElementById("btn-confirm-import").disabled=false;
   };
   reader.readAsText(file,"UTF-8");
